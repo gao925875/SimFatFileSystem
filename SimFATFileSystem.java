@@ -28,7 +28,7 @@ public class SimFATFileSystem {
     // 复制缓存（复制粘贴功能）
     private static DirEntry copyCache = null;
 
-    // Swing 全局组件【重构布局组件】
+    // Swing 全局组件【修复：补充btnPaste】
     // 左侧目录列表
     private static JList<String> dirList;
     private static DefaultListModel<String> listModel;
@@ -41,8 +41,8 @@ public class SimFATFileSystem {
     private static JTextArea infoText;
     // 左下操作日志
     private static JTextArea taLog;
-    // 工具栏按钮
-    private static JButton btnEnter, btnUp, btnNewDir, btnNewFile, btnDel, btnCopyFile, btnViewContent, btnCopyPath, btnFormat;
+    // 工具栏按钮：新增btnPaste声明
+    private static JButton btnEnter, btnUp, btnNewDir, btnNewFile, btnDel, btnCopyFile, btnPaste, btnViewContent, btnCopyPath, btnFormat;
 
     // 目录项实体类
     static class DirEntry {
@@ -538,7 +538,7 @@ public class SimFATFileSystem {
         infoText.setText(sb.toString());
     }
 
-    // ===================== 重构GUI布局（修复JSplitPane传参错误） =====================
+    // ===================== GUI布局（修复：添加粘贴按钮） =====================
     private static void initGUI() {
         JFrame frame = new JFrame("基于FAT的模拟文件系统");
         frame.setSize(1500, 920);
@@ -551,50 +551,51 @@ public class SimFATFileSystem {
         JLabel titleLabel = new JLabel("FAT模拟文件系统    当前目录: /");
         topPanel.add(titleLabel, BorderLayout.WEST);
         JPanel toolBar = new JPanel(new FlowLayout(FlowLayout.LEFT,6,4));
+        // 创建全部按钮（含粘贴）
         btnEnter = new JButton("进入");
         btnUp = new JButton("上一级");
         btnNewDir = new JButton("新建目录");
         btnNewFile = new JButton("新建文件");
         btnDel = new JButton("删除");
         btnCopyFile = new JButton("复制文件");
+        btnPaste = new JButton("粘贴"); // 粘贴按钮实例化
         btnViewContent = new JButton("查看内容");
         btnCopyPath = new JButton("复制路径");
         btnFormat = new JButton("格式化");
+        // 按顺序添加到工具栏
         toolBar.add(btnEnter);
         toolBar.add(btnUp);
         toolBar.add(btnNewDir);
         toolBar.add(btnNewFile);
         toolBar.add(btnDel);
         toolBar.add(btnCopyFile);
+        toolBar.add(btnPaste); // 粘贴按钮加入工具栏
         toolBar.add(btnViewContent);
         toolBar.add(btnCopyPath);
         toolBar.add(btnFormat);
         topPanel.add(toolBar, BorderLayout.SOUTH);
         frame.add(topPanel, BorderLayout.NORTH);
 
-        // ========== 修复1：JSplitPane构造只传方向+左右组件，分割位置单独set ==========
+        // 主左右分割面板
         JSplitPane mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-        // 左侧：目录列表
         JPanel leftPanel = new JPanel(new BorderLayout());
         listModel = new DefaultListModel<>();
         dirList = new JList<>(listModel);
         dirList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         leftPanel.add(new JScrollPane(dirList));
         mainSplit.setLeftComponent(leftPanel);
-        // 设置左右分割宽度
         mainSplit.setDividerLocation(240);
 
-        // 右侧上下分割面板
+        // 右侧上下分割
         JSplitPane rightSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
         JPanel diskWrap = new JPanel(new BorderLayout());
         diskWrap.setBorder(new TitledBorder("磁盘状态（绿色空闲，蓝色目录，橙色为当前文件）"));
         diskPanel = new DiskBlockPanel();
         diskWrap.add(new JScrollPane(diskPanel));
         rightSplit.setTopComponent(diskWrap);
-        // 设置上下分割高度
         rightSplit.setDividerLocation(420);
 
-        // 右下左右分割：FAT表 + 信息面板
+        // 右下FAT+信息左右分割
         JSplitPane bottomRightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
         JPanel fatPanel = new JPanel(new BorderLayout());
         fatPanel.setBorder(new TitledBorder("FAT文件分配表"));
@@ -617,7 +618,7 @@ public class SimFATFileSystem {
         mainSplit.setRightComponent(rightSplit);
         frame.add(mainSplit, BorderLayout.CENTER);
 
-        // 底部操作日志
+        // 底部日志面板
         JPanel logPanel = new JPanel(new BorderLayout());
         logPanel.setBorder(new TitledBorder("操作日志"));
         taLog = new JTextArea(4,100);
@@ -625,7 +626,7 @@ public class SimFATFileSystem {
         logPanel.add(new JScrollPane(taLog));
         frame.add(logPanel, BorderLayout.SOUTH);
 
-        // 按钮绑定事件
+        // 绑定按钮事件
         btnEnter.addActionListener(e->{
             int idx = dirList.getSelectedIndex();
             if(idx == -1) return;
@@ -663,6 +664,13 @@ public class SimFATFileSystem {
             String name = item.split(" ")[1];
             copyEntry(name);
         });
+        // 粘贴按钮事件绑定
+        btnPaste.addActionListener(e->{
+            String newName = JOptionPane.showInputDialog("输入粘贴后的新文件名：");
+            if(newName != null && !newName.isBlank()){
+                pasteFile(newName);
+            }
+        });
         btnViewContent.addActionListener(e->{
             int idx = dirList.getSelectedIndex();
             if(idx == -1){JOptionPane.showMessageDialog(null,"请选中文件");return;}
@@ -681,6 +689,7 @@ public class SimFATFileSystem {
         });
         btnFormat.addActionListener(e->{formatDisk();});
 
+        // 列表双击事件
         dirList.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
